@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-11-29)
 
 - Added: a version conflict is its own error category. An HTTP 409, or a `200 { success: false }` envelope with `error_code` 10016 (a stale `expected_version` on a table with a version column in `sp-laravel-api` 1.1.0), is `SpApiErrorCode.conflict` instead of `unknown`, and `SpApiError.currentRecord` holds the row the server has now (`errors.current_record`), or `null`. The stored row is no longer flattened into `fieldErrors['current_record']` as text. `SpApiErrorCode` gains `conflict` after `validation`, so an exhaustive `switch` over it needs a new case. Same behaviour as `@sokpheak/sp-laravel-api`.
 
