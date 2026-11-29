@@ -115,7 +115,7 @@ Every failure is an `SpApiError`. Tests: [`test/core/api_errors_test.dart`](test
 | Field | Meaning |
 | --- | --- |
 | `status` | HTTP status; `0` for transport failures (no response). |
-| `code` | `SpApiErrorCode`: `unauthenticated`, `forbidden`, `notFound`, `validation`, `tenantRequired`, `moduleDisabled`, `notConfigured`, `unencodableValue`, `rateLimited`, `server`, `network`, `timeout`, `unknown`. |
+| `code` | `SpApiErrorCode`: `unauthenticated`, `forbidden`, `notFound`, `validation`, `conflict`, `tenantRequired`, `moduleDisabled`, `notConfigured`, `unencodableValue`, `rateLimited`, `server`, `network`, `timeout`, `unknown`. |
 | `errorCode` | Backend numeric code (for example `10002`). On a `200` `success: false` envelope, `code` is mapped from it: `10002` unauthenticated, `10008` forbidden, `10009` notFound, `10004` validation, `10010` server; anything else is `unknown`. |
 | `fieldErrors` | `Map<String, List<String>>` of per-field validation messages. |
 | `requestId` | Backend request id, for support tickets. |

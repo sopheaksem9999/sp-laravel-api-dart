@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added: a version conflict is its own error category. An HTTP 409, or a `200 { success: false }` envelope with `error_code` 10016 (a stale `expected_version` on a table with a version column in `sp-laravel-api` 1.1.0), is `SpApiErrorCode.conflict` instead of `unknown`, and `SpApiError.currentRecord` holds the row the server has now (`errors.current_record`), or `null`. The stored row is no longer flattened into `fieldErrors['current_record']` as text. `SpApiErrorCode` gains `conflict` after `validation`, so an exhaustive `switch` over it needs a new case. Same behaviour as `@sokpheak/sp-laravel-api`.
+
 ## 0.2.0 (2026-10-30)
 
 - Fix: the direct-to-storage requests of `uploadDirect` and `uploadMultipart` no longer pass through the interceptors or default headers of the client's `Dio`. They use a bare `Dio` that shares only the transport (adapter and timeouts), so the bearer token that `attach(dio)` from `sp_jwt_auth` adds to every request is not sent to S3 or R2 (storage rejects a presigned request that also carries an `Authorization` header). A multipart upload also waits for the parts in flight before it aborts, and a failure or a stream error stops them. A cancelled upload rethrows a cancel error that does not hold the signed URL, and a transport failure on an upload call is rethrown without the underlying request (which carried the upload token and the key).

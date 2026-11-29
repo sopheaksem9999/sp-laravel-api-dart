@@ -6,6 +6,7 @@ enum SpApiErrorCode {
   forbidden,
   notFound,
   validation,
+  conflict,
   tenantRequired,
   moduleDisabled,
   notConfigured,
@@ -30,6 +31,12 @@ class SpApiError implements Exception {
 
   /// Normalized field validation errors mapping field name to error list.
   final Map<String, List<String>> fieldErrors;
+
+  /// On a version conflict (HTTP 409, `error_code` 10016) the stored row the
+  /// server holds now, from `errors.current_record`, so the caller can merge
+  /// or reload without a second request. `null` otherwise. It is the raw row:
+  /// JSON columns arrive as strings and casts are not applied.
+  final Map<String, dynamic>? currentRecord;
 
   /// Unique request trace identifier.
   final String? requestId;
@@ -73,6 +80,7 @@ class SpApiError implements Exception {
     required this.message,
     this.errorCode,
     this.fieldErrors = const {},
+    this.currentRecord,
     this.requestId,
     this.retryAfter,
     this.body,
@@ -100,6 +108,7 @@ class SpApiError implements Exception {
     String message = '';
     int? errCode;
     final fieldErrorsMap = <String, List<String>>{};
+    Map<String, dynamic>? currentRecord;
     bool isTenantReq = false;
 
     if (data is Map<String, dynamic>) {
@@ -124,6 +133,11 @@ class SpApiError implements Exception {
       final rawErrors = data['errors'];
       if (rawErrors is Map<String, dynamic>) {
         rawErrors.forEach((key, val) {
+          // The stored row of a version conflict is not a field error.
+          if (key == 'current_record') {
+            if (val is Map<String, dynamic>) currentRecord = val;
+            return;
+          }
           if (val is List) {
             fieldErrorsMap[key] = val.map((e) => e.toString()).toList();
           } else if (val != null) {
@@ -181,6 +195,8 @@ class SpApiError implements Exception {
       code = SpApiErrorCode.forbidden;
     } else if (status == 404) {
       code = SpApiErrorCode.notFound;
+    } else if (status == 409) {
+      code = SpApiErrorCode.conflict;
     } else if (status == 422) {
       code = SpApiErrorCode.validation;
     } else if (status == 429) {
@@ -194,6 +210,7 @@ class SpApiError implements Exception {
         10008 => SpApiErrorCode.forbidden,
         10009 => SpApiErrorCode.notFound,
         10004 => SpApiErrorCode.validation,
+        10016 => SpApiErrorCode.conflict,
         10010 => SpApiErrorCode.server,
         _ => SpApiErrorCode.unknown,
       };
@@ -207,6 +224,7 @@ class SpApiError implements Exception {
       message: message,
       errorCode: errCode,
       fieldErrors: fieldErrorsMap,
+      currentRecord: currentRecord,
       requestId: reqId,
       retryAfter: retrySec,
       body: data,

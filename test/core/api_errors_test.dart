@@ -215,4 +215,102 @@ void main() {
       });
     });
   });
+  group('version conflict (409, error_code 10016)', () {
+    final stored = {'id': 1, 'title': 'mine', 'version': 2};
+    Map<String, dynamic> conflictBody() => {
+      'success': false,
+      'error_code': 10016,
+      'message':
+          'The tasks record was changed by someone else. Reload it and try again.',
+      'errors': {'current_record': stored},
+      'meta': {'request_id': 'req_1'},
+    };
+
+    test('maps a 409 to conflict and keeps the stored record', () {
+      final error = SpApiError.fromResponse(
+        Response<dynamic>(
+          requestOptions: RequestOptions(path: '/api/v1/tasks/1'),
+          statusCode: 409,
+          data: conflictBody(),
+        ),
+      );
+      expect(error.code, equals(SpApiErrorCode.conflict));
+      expect(error.status, equals(409));
+      expect(error.errorCode, equals(10016));
+      expect(error.currentRecord, equals(stored));
+      expect(error.requestId, equals('req_1'));
+    });
+
+    test('keeps the stored record out of fieldErrors', () {
+      final error = SpApiError.fromResponse(
+        Response<dynamic>(
+          requestOptions: RequestOptions(path: '/api/v1/tasks/1'),
+          statusCode: 409,
+          data: conflictBody(),
+        ),
+      );
+      expect(error.fieldErrors, isEmpty);
+    });
+
+    test('maps a 200 envelope with error_code 10016 to conflict', () {
+      final error = SpApiError.fromResponse(
+        Response<dynamic>(
+          requestOptions: RequestOptions(path: '/api/v1/tasks/1'),
+          statusCode: 200,
+          data: conflictBody(),
+        ),
+      );
+      expect(error.code, equals(SpApiErrorCode.conflict));
+      expect(error.currentRecord, equals(stored));
+    });
+
+    test('any 409 is a conflict, with no record when the body has none', () {
+      final error = SpApiError.fromResponse(
+        Response<dynamic>(
+          requestOptions: RequestOptions(path: '/api/v1/tasks/1'),
+          statusCode: 409,
+          data: {'message': 'Duplicate entry.'},
+        ),
+      );
+      expect(error.code, equals(SpApiErrorCode.conflict));
+      expect(error.currentRecord, isNull);
+    });
+
+    test('ignores a current_record that is not an object', () {
+      for (final bad in <Object?>[
+        'text',
+        5,
+        ['a'],
+        null,
+      ]) {
+        final error = SpApiError.fromResponse(
+          Response<dynamic>(
+            requestOptions: RequestOptions(path: '/api/v1/tasks/1'),
+            statusCode: 409,
+            data: {
+              'message': 'x',
+              'errors': {'current_record': bad},
+            },
+          ),
+        );
+        expect(error.currentRecord, isNull);
+      }
+    });
+
+    test('other errors have no currentRecord', () {
+      final error = SpApiError.fromResponse(
+        Response<dynamic>(
+          requestOptions: RequestOptions(path: '/api/v1/tasks/1'),
+          statusCode: 422,
+          data: {
+            'message': 'x',
+            'errors': {
+              'name': ['bad'],
+            },
+          },
+        ),
+      );
+      expect(error.currentRecord, isNull);
+    });
+  });
 }
