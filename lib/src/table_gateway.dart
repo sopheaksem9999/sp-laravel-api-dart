@@ -26,6 +26,10 @@ class TableGateway<T> {
   });
 
   /// Lists records on this table matching filters and pagination parameters.
+  ///
+  /// Pass [limit] instead of [perPage] for reads that are not pages (a lookup,
+  /// a top 10): it sends `limit=n` and no `per_page`, so the host runs no
+  /// `COUNT(*)`. See [serializeQuery] for the rules.
   Future<CursorPage<T>> list({
     String? select,
     List<Filter> where = const [],
@@ -33,6 +37,7 @@ class TableGateway<T> {
     Sort? sort,
     String? search,
     int? perPage,
+    int? limit,
     String? cursor,
     int? page,
     bool? total,
@@ -51,6 +56,7 @@ class TableGateway<T> {
       sort: sort,
       search: search,
       perPage: perPage,
+      limit: limit,
       cursor: cursor,
       direction: direction,
       cursorColumn: cursorColumn,
@@ -88,8 +94,9 @@ class TableGateway<T> {
       data: rows,
       meta: meta,
       fromJson: fromJson,
-      perPage: perPage ?? 25,
-      offsetMode: page != null && cursor == null,
+      perPage: perPage ?? limit ?? 25,
+      // A limit read without a cursor is not a page: no next cursor.
+      offsetMode: (page != null || limit != null) && cursor == null,
     );
   }
 

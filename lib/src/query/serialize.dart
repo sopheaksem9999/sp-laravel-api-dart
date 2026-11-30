@@ -339,6 +339,12 @@ Map<String, String> _serializeShape({
 }
 
 /// Converts query parameters into the URL parameters expected by the SP Laravel backend.
+///
+/// [limit] is for reads that are not pages (a lookup, a top 10, a preview): it
+/// sends `limit=n` and no `per_page`, so the host runs a plain `LIMIT` with no
+/// `COUNT(*)`. It must be a positive integer, cannot be combined with
+/// [perPage] or [page] (`SpApiError(unencodableValue)`), and may be combined
+/// with [cursor]. [total] is sent only when passed.
 Map<String, String> serializeQuery({
   String? select,
   List<Filter> where = const [],
@@ -346,6 +352,7 @@ Map<String, String> serializeQuery({
   Sort? sort,
   String? search,
   int? perPage,
+  int? limit,
   String? cursor,
   String? direction,
   String? cursorColumn,
@@ -357,6 +364,25 @@ Map<String, String> serializeQuery({
   bool quoting = true,
   String? driver,
 }) {
+  if (limit != null) {
+    if (limit < 1) {
+      throw const SpApiError(
+        status: 0,
+        code: SpApiErrorCode.unencodableValue,
+        message: '"limit" must be a positive integer',
+      );
+    }
+    if (perPage != null || page != null) {
+      throw const SpApiError(
+        status: 0,
+        code: SpApiErrorCode.unencodableValue,
+        message:
+            '"limit" cannot be combined with "perPage" or "page": use limit '
+            'for lookups, perPage or page for pages (cursor may be combined)',
+      );
+    }
+  }
+
   final params = _serializeShape(
     select: select,
     where: where,
@@ -385,7 +411,11 @@ Map<String, String> serializeQuery({
     params['cursor_column'] = cursorColumn;
   }
 
-  params['per_page'] = (perPage ?? 25).toString();
+  if (limit != null) {
+    params['limit'] = limit.toString();
+  } else {
+    params['per_page'] = (perPage ?? 25).toString();
+  }
 
   if (total != null) {
     params['total'] = total.toString();

@@ -518,4 +518,58 @@ void main() {
     expect(conflict.currentRecord, equals({'id': 10, 'version': 5}));
     expect(missing.isConflict, isFalse);
   });
+
+  group('TableGateway.list limit', () {
+    TableGateway<Video> gatewayWith(
+      Map<String, dynamic> meta,
+      void Function(Map<String, dynamic>) onQuery,
+    ) {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            onQuery(options.queryParameters);
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'success': true,
+                  'data': [
+                    {'id': 1, 'title': 'Intro'},
+                  ],
+                  'meta': meta,
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final api = SpApi(
+        baseUrl: Uri.parse('https://example.com/api/v1'),
+        dio: dio,
+      );
+      return api.table('videos', fromJson: Video.fromJson);
+    }
+
+    test('sends limit without per_page and returns no next cursor', () async {
+      late Map<String, dynamic> sent;
+      final videos = gatewayWith({'next_cursor': 'c2'}, (q) => sent = q);
+      final page = await videos.list(select: 'id,title', limit: 5);
+      expect(sent['limit'], '5');
+      expect(sent.containsKey('per_page'), isFalse);
+      expect(page.nextCursor, isNull);
+      expect(page.total, isNull);
+    });
+
+    test('with a cursor the next cursor comes back', () async {
+      final videos = gatewayWith({'next_cursor': 'c2'}, (_) {});
+      final page = await videos.list(
+        select: 'id,title',
+        limit: 5,
+        cursor: 'c1',
+      );
+      expect(page.nextCursor, 'c2');
+    });
+  });
 }

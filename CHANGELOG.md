@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added: `limit` on `TableGateway.list` and `serializeQuery`, for reads that are not pages (a lookup by key, a top 10, a preview). `list(where: [...], limit: 10)` sends `limit=10` and no `per_page`, so the host runs a plain `LIMIT` with no `COUNT(*)`. `limit` with `perPage` or `page` throws `SpApiError(unencodableValue)`; `limit` with `cursor` is allowed, and `total` stays off unless you pass `total: true`. Without `limit` nothing changes. Same behaviour as `limit` in `@sokpheak/sp-laravel-api`.
+
 ## 0.4.0 (2026-11-30)
 
 - Added: `update` and `patch` take `expectedVersion` (a number or numeric string). It is sent as `expected_version`, so a table with a version column in `sp-laravel-api` 1.1.0 refuses a stale write with a `SpApiErrorCode.conflict` error whose `currentRecord` is the stored row. The body you pass is not changed. Added `SpApiError.isConflict`. Same behaviour as `expectedVersion` and `isConflict` in `@sokpheak/sp-laravel-api`.

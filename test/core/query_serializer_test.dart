@@ -352,4 +352,57 @@ void main() {
       expect(res['total'], equals('true'));
     });
   });
+
+  group('limit', () {
+    test('sends limit and no per_page or total', () {
+      final p = serializeQuery(select: 'id', limit: 10);
+      expect(p['limit'], '10');
+      expect(p.containsKey('per_page'), isFalse);
+      expect(p.containsKey('total'), isFalse);
+    });
+
+    test('allows a cursor and an explicit total', () {
+      final p = serializeQuery(
+        select: 'id',
+        limit: 10,
+        cursor: 'abc',
+        total: true,
+      );
+      expect(p['limit'], '10');
+      expect(p['cursor'], 'abc');
+      expect(p['total'], 'true');
+      expect(p.containsKey('per_page'), isFalse);
+    });
+
+    test('without limit per_page is still sent', () {
+      expect(serializeQuery(select: 'id')['per_page'], '25');
+    });
+
+    test('throws unencodableValue when mixed with perPage or page', () {
+      for (final call in <Map<String, String> Function()>[
+        () => serializeQuery(select: 'id', limit: 10, perPage: 10),
+        () => serializeQuery(select: 'id', limit: 10, page: 2),
+      ]) {
+        expect(
+          call,
+          throwsA(
+            isA<SpApiError>().having(
+              (e) => e.code,
+              'code',
+              SpApiErrorCode.unencodableValue,
+            ),
+          ),
+        );
+      }
+    });
+
+    test('throws unencodableValue for a limit below 1', () {
+      for (final bad in [0, -1]) {
+        expect(
+          () => serializeQuery(select: 'id', limit: bad),
+          throwsA(isA<SpApiError>()),
+        );
+      }
+    });
+  });
 }
