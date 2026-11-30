@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-11-30)
 
 - Added: `update` and `patch` take `expectedVersion` (a number or numeric string). It is sent as `expected_version`, so a table with a version column in `sp-laravel-api` 1.1.0 refuses a stale write with a `SpApiErrorCode.conflict` error whose `currentRecord` is the stored row. The body you pass is not changed. Added `SpApiError.isConflict`. Same behaviour as `expectedVersion` and `isConflict` in `@sokpheak/sp-laravel-api`.
 
