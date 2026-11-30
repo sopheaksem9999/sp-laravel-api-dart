@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-11-30)
 
 - Added: `limit` on `TableGateway.list` and `serializeQuery`, for reads that are not pages (a lookup by key, a top 10, a preview). `list(where: [...], limit: 10)` sends `limit=10` and no `per_page`, so the host runs a plain `LIMIT` with no `COUNT(*)`. `limit` with `perPage` or `page` throws `SpApiError(unencodableValue)`; `limit` with `cursor` is allowed, and `total` stays off unless you pass `total: true`. Without `limit` nothing changes. Same behaviour as `limit` in `@sokpheak/sp-laravel-api`.
 
