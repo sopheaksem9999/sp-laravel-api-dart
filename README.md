@@ -120,8 +120,30 @@ Every failure is an `SpApiError`. Tests: [`test/core/api_errors_test.dart`](test
 | `fieldErrors` | `Map<String, List<String>>` of per-field validation messages. |
 | `requestId` | Backend request id, for support tickets. |
 | `retryAfter` | Seconds to wait: the `Retry-After` header, then body `retry_after`, then `errors.retry_after_seconds`. |
+| `currentRecord` / `isConflict` | On a `conflict` (`isConflict`), the row the server has now, else `null`. |
 | `isTransport` / `isHttp` | `isTransport` is true for `network` and `timeout` failures (`status == 0`, no response); local errors such as a missing `select` also have `status == 0` but are not transport failures. `isHttp` is `status > 0`. |
 | `cause` / `stackTrace` | The originating `DioException` for transport failures. `toString()` never prints the cause. |
+
+### Lost-update protection
+
+On a table with a version column, pass the version you read as `expectedVersion`. A stale one throws a `conflict` error carrying the stored row:
+
+```dart
+try {
+  await tasks.update(task.id, {'title': 'New title'}, expectedVersion: task.version);
+} on SpApiError catch (e) {
+  if (!e.isConflict) rethrow;
+  // Someone else saved first: e.currentRecord is their row. Merge, then retry
+  // with its version.
+  await tasks.update(
+    task.id,
+    {'title': 'New title'},
+    expectedVersion: e.currentRecord?['version'],
+  );
+}
+```
+
+`update` and `patch` both take it; it is sent as `expected_version` in the body.
 
 ```dart
 try {

@@ -311,3 +311,30 @@ Future<void> directAndMultipartSamples(
     onProgress: (loaded, total) => print('$loaded / $total'),
   );
 }
+
+class Task {
+  Task(this.id, this.title, this.version);
+  final int id;
+  final String title;
+  final int version;
+  factory Task.fromJson(Map<String, dynamic> json) => Task(
+    (json['id'] as num).toInt(),
+    json['title']?.toString() ?? '',
+    (json['version'] as num).toInt(),
+  );
+}
+
+Future<void> lostUpdateSample(TableGateway<Task> tasks, Task task) async {
+  try {
+    await tasks.update(task.id, {
+      'title': 'New title',
+    }, expectedVersion: task.version);
+  } on SpApiError catch (e) {
+    if (!e.isConflict) rethrow;
+    // Someone else saved first: e.currentRecord is their row. Merge, then retry
+    // with its version.
+    await tasks.update(task.id, {
+      'title': 'New title',
+    }, expectedVersion: e.currentRecord?['version']);
+  }
+}

@@ -73,6 +73,9 @@ class SpApiError implements Exception {
   /// Whether the server returned an HTTP response.
   bool get isHttp => status > 0;
 
+  /// True for a version conflict: [currentRecord] holds the stored row.
+  bool get isConflict => code == SpApiErrorCode.conflict;
+
   /// Creates a new [SpApiError].
   const SpApiError({
     required this.status,

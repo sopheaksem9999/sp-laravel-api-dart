@@ -415,4 +415,107 @@ void main() {
       },
     );
   });
+
+  group('TableGateway expectedVersion', () {
+    Dio capture(List<RequestOptions> seen) {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            seen.add(options);
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'success': true,
+                  'data': {'id': 10, 'title': 'ok'},
+                },
+              ),
+            );
+          },
+        ),
+      );
+      return dio;
+    }
+
+    TableGateway<Video> videosOn(Dio dio) => SpApi(
+      baseUrl: Uri.parse('https://example.com/api/v1'),
+      dio: dio,
+    ).table('videos', fromJson: Video.fromJson);
+
+    test('update and patch send expected_version beside the fields', () async {
+      final seen = <RequestOptions>[];
+      final videos = videosOn(capture(seen));
+
+      await videos.update(10, {'title': 'a'}, expectedVersion: 3);
+      await videos.patch(10, {'title': 'b'}, expectedVersion: '4');
+
+      expect(seen[0].method, equals('PUT'));
+      expect(seen[0].data, equals({'title': 'a', 'expected_version': 3}));
+      expect(seen[1].method, equals('PATCH'));
+      expect(seen[1].data, equals({'title': 'b', 'expected_version': '4'}));
+    });
+
+    test(
+      'without it the body is untouched and not copied or changed',
+      () async {
+        final seen = <RequestOptions>[];
+        final videos = videosOn(capture(seen));
+        final body = {'title': 'a'};
+
+        await videos.update(10, body);
+        await videos.update(10, body, expectedVersion: 1);
+
+        expect(identical(seen[0].data, body), isTrue);
+        expect(body, equals({'title': 'a'}));
+      },
+    );
+
+    test('a version of 0 is sent', () async {
+      final seen = <RequestOptions>[];
+      await videosOn(
+        capture(seen),
+      ).update(10, {'title': 'a'}, expectedVersion: 0);
+
+      expect(seen.single.data, equals({'title': 'a', 'expected_version': 0}));
+    });
+
+    test('a non-numeric version is refused before any request', () async {
+      final seen = <RequestOptions>[];
+      final videos = videosOn(capture(seen));
+
+      expect(
+        () => videos.update(10, {'title': 'a'}, expectedVersion: [1]),
+        throwsArgumentError,
+      );
+      expect(seen, isEmpty);
+    });
+  });
+
+  test('SpApiError.isConflict is true only for a conflict', () {
+    final conflict = SpApiError.fromResponse(
+      Response<dynamic>(
+        requestOptions: RequestOptions(path: '/api/v1/videos/10'),
+        statusCode: 409,
+        data: {
+          'message': 'stale',
+          'errors': {
+            'current_record': {'id': 10, 'version': 5},
+          },
+        },
+      ),
+    );
+    final missing = SpApiError.fromResponse(
+      Response<dynamic>(
+        requestOptions: RequestOptions(path: '/api/v1/videos/10'),
+        statusCode: 404,
+        data: {'message': 'gone'},
+      ),
+    );
+
+    expect(conflict.isConflict, isTrue);
+    expect(conflict.currentRecord, equals({'id': 10, 'version': 5}));
+    expect(missing.isConflict, isFalse);
+  });
 }

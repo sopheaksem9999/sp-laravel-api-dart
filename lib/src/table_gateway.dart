@@ -159,17 +159,40 @@ class TableGateway<T> {
     );
   }
 
+  /// The body with `expected_version` added (a copy; [body] is not changed),
+  /// or [body] itself when there is no version to check.
+  Map<String, dynamic> _withExpectedVersion(
+    Map<String, dynamic> body,
+    Object? expectedVersion,
+  ) {
+    if (expectedVersion == null) return body;
+    if (expectedVersion is! num && expectedVersion is! String) {
+      throw ArgumentError.value(
+        expectedVersion,
+        'expectedVersion',
+        'must be a number or a numeric string',
+      );
+    }
+    return {...body, 'expected_version': expectedVersion};
+  }
+
   /// Updates an existing record via PUT.
+  ///
+  /// [expectedVersion] is the version you read (the table's version column);
+  /// it is sent as `expected_version`, and a stale one throws a
+  /// [SpApiErrorCode.conflict] error whose [SpApiError.currentRecord] is the
+  /// stored row. It needs a table with a version column on the backend.
   Future<T> update(
     dynamic id,
     Map<String, dynamic> body, {
+    Object? expectedVersion,
     Options? options,
     CancelToken? cancelToken,
   }) async {
     final res = await api.request(
       'PUT',
       '$name/$id',
-      data: body,
+      data: _withExpectedVersion(body, expectedVersion),
       options: options,
       cancelToken: cancelToken,
     );
@@ -189,17 +212,19 @@ class TableGateway<T> {
     );
   }
 
-  /// Partially updates an existing record via PATCH.
+  /// Partially updates an existing record via PATCH. [expectedVersion] works
+  /// as in [update].
   Future<T> patch(
     dynamic id,
     Map<String, dynamic> body, {
+    Object? expectedVersion,
     Options? options,
     CancelToken? cancelToken,
   }) async {
     final res = await api.request(
       'PATCH',
       '$name/$id',
-      data: body,
+      data: _withExpectedVersion(body, expectedVersion),
       options: options,
       cancelToken: cancelToken,
     );
