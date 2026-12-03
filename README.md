@@ -481,5 +481,11 @@ dart run sp_laravel_api:typegen --file path/to/openapi.json --out lib/src/models
 - **Rung 1 (In-Process Fake Pusher Server):** Verified in automated integration tests (`test/realtime/fake_pusher_integration_test.dart`) exercising real TCP/WebSocket handshakes, private auth subscriptions, event dispatches, and socket death auto-recovery.
 - **Rung 2 (Local Reverb Server Harness):** Contract test suite (`test/contract/reverb_contract_test.dart`) executable against local Laravel Reverb via `contract/reverb-harness/run-harness.sh --dart`.
 - **Rung 3 (Diagnostic Probe Tool):** CLI probe tool (`tool/reverb_probe.dart`) for probing and validating live Reverb or Soketi instances.
+- **Core REST Contract Suite:** `test/contract/core_contract_test.dart` runs the client's own `TableGateway` against a live backend: cursor paging to the end with no duplicate rows, create then get, the `per_page` / `cursor` URL shape, `in.()` returning 0 rows, two operators on one column via `and=(...)`, and `eq."Acme, Inc."` quoting. It is the port of the JS client's core contract suite and reads the same variables: `SP_CONTRACT_URL` (the backend base URL; when unset the suite is skipped, never passed), `SP_CONTRACT_TOKEN` (a seeded bearer token, default `replay-token`) and `SP_CONTRACT_TABLE` (default `customers`). The table must be seeded with more than 2 rows, a row named `Acme, Inc.`, and `total` values both inside and outside `[100, 500)`. Run it with:
+
+  ```bash
+  SP_CONTRACT_URL=http://127.0.0.1:18000 SP_CONTRACT_TOKEN=test \
+    dart test test/contract/core_contract_test.dart
+  ```
 - **Automated Tests:** unit, REST modules, realtime, typegen, wire characterization and README checks (`dart test`).
 - **Public-Repo Hygiene:** Zero forbidden internal names; automated secret scanning with Gitleaks.
