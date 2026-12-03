@@ -71,6 +71,36 @@ void main() {
       },
     );
 
+    test('OpenAPI 3.1 type arrays keep the non-null type and are nullable', () {
+      final generator = OpenApiGenerator(
+        openApi: {
+          'components': {
+            'schemas': {
+              'ThingsRead': {
+                'type': 'object',
+                'required': ['id', 'qty', 'note', 'legacy'],
+                'properties': {
+                  'id': {'type': 'integer'},
+                  'qty': {
+                    'type': ['integer', 'null'],
+                  },
+                  'note': {
+                    'type': ['null', 'string'],
+                  },
+                  'legacy': {'type': 'string', 'nullable': true},
+                },
+              },
+            },
+          },
+        },
+      );
+      final code = generator.generate();
+      expect(code, contains('final int id;'));
+      expect(code, contains('final int? qty;'));
+      expect(code, contains('final String? note;'));
+      expect(code, contains('final String? legacy;'));
+    });
+
     test(
       'CLI bin/typegen.dart executes cleanly against local openapi file',
       () async {

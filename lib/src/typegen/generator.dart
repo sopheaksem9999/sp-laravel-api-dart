@@ -105,7 +105,12 @@ class OpenApiGenerator {
       final jsonKey = entry.key;
       final propMap = entry.value as Map<String, dynamic>;
       final isRequired = requiredSet.contains(jsonKey);
-      final isNullable = !isRequired || (propMap['nullable'] == true);
+      // `nullable: true` is not an OpenAPI 3.1 keyword (3.1 uses a `type` array
+      // containing "null") but is kept for 3.0 / sp-laravel-api compatibility.
+      final isNullable =
+          !isRequired ||
+          propMap['nullable'] == true ||
+          _typeNames(propMap).contains('null');
 
       final rawType = _mapDartType(propMap);
       final fieldName = _toCamelCase(jsonKey);
@@ -228,8 +233,18 @@ class OpenApiGenerator {
     }
   }
 
+  List<String> _typeNames(Map<String, dynamic> prop) {
+    final t = prop['type'];
+    if (t is List) return t.map((e) => e.toString()).toList();
+    if (t == null) return const [];
+    return [t.toString()];
+  }
+
   String _mapDartType(Map<String, dynamic> prop) {
-    final type = prop['type']?.toString();
+    // OpenAPI 3.1 allows `type: ["integer", "null"]`: use the first non-null
+    // element so nullable columns keep their type.
+    final names = _typeNames(prop).where((t) => t != 'null');
+    final type = names.isEmpty ? null : names.first;
     switch (type) {
       case 'integer':
         return 'int';
