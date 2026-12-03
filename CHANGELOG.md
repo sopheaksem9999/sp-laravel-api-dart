@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: `typegen` reads OpenAPI 3.1 `type` arrays. `["integer", "null"]` is typed `int?` (it was `dynamic`); several non-null types (`["integer", "string"]`) stay `dynamic`; a schema with `type: ["object", "null"]` now generates a model. A property that is in `required` and only says "null" through a type array keeps a required constructor argument with a nullable type; `nullable: true` (not an OpenAPI 3.1 keyword, still emitted by `sp-laravel-api` and `sp-api-rust` next to the type array) keeps making the argument optional. Regenerate your models: nullable columns now have real types instead of `dynamic`, and a `dynamic?` field is written as `dynamic`.
+
 ## 0.5.0 (2026-11-30)
 
 - Added: `limit` on `TableGateway.list` and `serializeQuery`, for reads that are not pages (a lookup by key, a top 10, a preview). `list(where: [...], limit: 10)` sends `limit=10` and no `per_page`, so the host runs a plain `LIMIT` with no `COUNT(*)`. `limit` with `perPage` or `page` throws `SpApiError(unencodableValue)`; `limit` with `cursor` is allowed, and `total` stays off unless you pass `total: true`. Without `limit` nothing changes. Same behaviour as `limit` in `@sokpheak/sp-laravel-api`.

@@ -101,6 +101,69 @@ void main() {
       expect(code, contains('final String? legacy;'));
     });
 
+    test('multiple non-null types map to dynamic; required stays required', () {
+      final code = OpenApiGenerator(
+        openApi: {
+          'components': {
+            'schemas': {
+              'MixedRead': {
+                'type': 'object',
+                'required': ['a', 'b', 'c'],
+                'properties': {
+                  'a': {
+                    'type': ['integer', 'string'],
+                  },
+                  'b': {
+                    'type': ['string', 'null'],
+                  },
+                  'c': {'type': 'string', 'nullable': true},
+                  'd': {
+                    'type': ['integer', 'string', 'null'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      ).generate();
+      expect(code, contains('final dynamic a;'));
+      expect(code, contains('final dynamic d;'));
+      expect(code, isNot(contains('dynamic?')));
+      // Required type-array property: nullable type, still a required argument.
+      expect(code, contains('final String? b;'));
+      expect(code, contains('required this.b,'));
+      expect(code, contains('required this.a,'));
+      // Existing rule kept: `nullable: true` makes the argument optional.
+      expect(code, contains('    this.c,'));
+      expect(code, contains('    this.d,'));
+    });
+
+    test('a top-level ["object", "null"] schema generates a model', () {
+      final code = OpenApiGenerator(
+        openApi: {
+          'components': {
+            'schemas': {
+              'MaybeRead': {
+                'type': ['object', 'null'],
+                'required': ['id'],
+                'properties': {
+                  'id': {'type': 'integer'},
+                },
+              },
+              'NotAModel': {'type': 'string'},
+              'ListOnly': {
+                'type': ['array', 'null'],
+              },
+            },
+          },
+        },
+      ).generate();
+      expect(code, contains('class MaybeRead {'));
+      expect(code, contains('final int id;'));
+      expect(code, isNot(contains('class NotAModel')));
+      expect(code, isNot(contains('class ListOnly')));
+    });
+
     test(
       'CLI bin/typegen.dart executes cleanly against local openapi file',
       () async {

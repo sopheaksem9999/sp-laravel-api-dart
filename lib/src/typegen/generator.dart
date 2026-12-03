@@ -7,14 +7,19 @@ class _FieldMeta {
   final String rawType;
   final bool isNullable;
 
+  /// Whether the constructor argument is optional (see `_generateModelClass`).
+  final bool optionalArg;
+
   const _FieldMeta({
+    required this.optionalArg,
     required this.jsonKey,
     required this.name,
     required this.rawType,
     required this.isNullable,
   });
 
-  String get typeSignature => isNullable ? '$rawType?' : rawType;
+  String get typeSignature =>
+      isNullable && rawType != 'dynamic' ? '$rawType?' : rawType;
 }
 
 /// Generates immutable Dart data models and table definitions from an OpenAPI specification.
@@ -83,7 +88,7 @@ class OpenApiGenerator {
       final rawName = entry.key;
       final schema = entry.value as Map<String, dynamic>;
 
-      if (schema['type'] != 'object') continue;
+      if (!_typeNames(schema).contains('object')) continue;
 
       final className = _toPascalCase(rawName);
       _generateModelClass(buffer, className, schema);
@@ -107,10 +112,11 @@ class OpenApiGenerator {
       final isRequired = requiredSet.contains(jsonKey);
       // `nullable: true` is not an OpenAPI 3.1 keyword (3.1 uses a `type` array
       // containing "null") but is kept for 3.0 / sp-laravel-api compatibility.
-      final isNullable =
-          !isRequired ||
-          propMap['nullable'] == true ||
-          _typeNames(propMap).contains('null');
+      // The constructor argument stays required for a required property that only
+      // says "null" through a type array (it was a required `dynamic` before), and
+      // is optional when the property is not required or has `nullable: true`.
+      final optionalArg = !isRequired || propMap['nullable'] == true;
+      final isNullable = optionalArg || _typeNames(propMap).contains('null');
 
       final rawType = _mapDartType(propMap);
       final fieldName = _toCamelCase(jsonKey);
@@ -121,6 +127,7 @@ class OpenApiGenerator {
           name: fieldName,
           rawType: rawType,
           isNullable: isNullable,
+          optionalArg: optionalArg,
         ),
       );
     }
@@ -139,7 +146,7 @@ class OpenApiGenerator {
     // Constructor
     buffer.writeln('  const $className({');
     for (final f in fields) {
-      if (f.isNullable) {
+      if (f.optionalArg) {
         buffer.writeln('    this.${f.name},');
       } else {
         buffer.writeln('    required this.${f.name},');
@@ -243,8 +250,9 @@ class OpenApiGenerator {
   String _mapDartType(Map<String, dynamic> prop) {
     // OpenAPI 3.1 allows `type: ["integer", "null"]`: use the first non-null
     // element so nullable columns keep their type.
-    final names = _typeNames(prop).where((t) => t != 'null');
-    final type = names.isEmpty ? null : names.first;
+    // Several non-null types (`["integer", "string"]`) have no single Dart type.
+    final names = _typeNames(prop).where((t) => t != 'null').toList();
+    final type = names.length == 1 ? names.first : null;
     switch (type) {
       case 'integer':
         return 'int';
